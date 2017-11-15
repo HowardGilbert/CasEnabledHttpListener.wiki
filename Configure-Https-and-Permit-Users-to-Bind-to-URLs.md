@@ -23,6 +23,7 @@ The "Thumbprint" is a unique hash calculated from the Certificate contents and s
 You can generate your own self signed test certificate, but when you install Microsoft development tools like the free edition of Visual Studio it installs a certificate for "localhost" that you can use for debugging. Alternately, a computer that has joined the Yale domain also gets a "yu.yale.edu" certificate. To use these certificates you may need to install them into the Browser you will be using for testing. To expose your application to the general public, you want a real Web Server Certificate that all browsers will automatically accept.
 
 To configure the http.sys functions, you run a Command Prompt window in "run as administrator" mode. You can do things in Powershell, but then you have to escape special characters like "{" and "}" that Powershell would otherwise regard as its own. Network administration uses the "netsh" command:
+
     C:\WINDOWS\system32>netsh http add sslcert ipport=0.0.0.0:443 certhash=4AACCF406261DDA6D4565C8966E5D3B13CBAADC9 appid={00112233-4455-6677-8899-AABBCCDDEEFF}
     SSL Certificate successfully added
 
@@ -32,6 +33,7 @@ The value of certhash is the thumbprint of one of the installed LocalMachine cer
 
 In many operating systems, in order to bind to port 80 or 443 you have to be running as root or "in administrator mode". In Windows, someone with admin privilege can assign a particular port and application name to a specific user or group. Again, you use the netsh command in "run as administrator" command prompt:
 Grant Access
+
     C:\WINDOWS\system32>netsh http add urlacl url=http://localhost:80/manageusers user=yale\s_usermgmt
     URL reservation successfully added
     C:\WINDOWS\system32>netsh http add urlacl url=https://localhost:443/manageusers user=yale\s_usermgmt
