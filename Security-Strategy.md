@@ -21,3 +21,5 @@ In most cases we can present the user with a set of possible operations and limi
 A programmer can Redirect the browser to this system with the request parameters already filled in. This could allow an untrusted programmer to use the credentials of a visiting Browser to submit an unintended request to this system. Therefore, we only process requests if the Request.UrlReferrer indicates that the Browser is submitting a Form that was written from this host computer. Any other source will result in a response consisting of the application's Home Page. 
 
 However, in this code we do allow another application on the same machine to submit requests to this application. If you want to prohibit transactions across applications on the same machine, you have to tighten up the check to test more than just the host and port.
+
+Of course you can install proxies on a machine or run debuggers that allow you to change your own HTTP headers, but we are not trying to save the authorized user from things he does himself. We are only providing protection for things that a third party Web site can do to you without your consent. 
