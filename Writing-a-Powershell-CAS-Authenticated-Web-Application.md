@@ -2,7 +2,7 @@
 
 This code does not depend on IIS or any Windows Server features. It can be run on Windows 10, although it is a common practice to require that production services be deployed on Server rather than Desktop versions of systems.
 
-We require SSL encryption, so the machine requires a Certificate. As described in the general document on using HttpListener, someone with Admin privilege on the computer must install the Certificate in the LocalMachine Certificate store, then use the "netsh" command to associate that certificate with port 443, and then again use netsh to permit a user or group to run the application name on port 443.
+We require SSL encryption, so the machine requires a Certificate. There is [a separate page](Configure-Https-and-Permit-Users-to-Bind-to-URLs) that describes the use of Powershell and netsh (under Command Prompt) to attach the Certificate to port 443 and to allow a user or a group of userids to run applications that bind to the application name on that port.  
 
 ## The "Application"
 
