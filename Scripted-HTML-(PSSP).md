@@ -65,7 +65,7 @@ The rules for coding PowerShell in one of the DoSomething cases is essentially t
 
 This is not a substitute for ASP.NET and it would never be used for business report generation. It just provides a bit more programming flexibility and a bit more information for IT administration functions.
 
-I did not start out intending to write a page scripting system. However, at some point it became clear that I could add one with essentially no work. This would not have been included in the system if it were not possible to add it with just this code (where $commandOutput contains the content of the *.html file)
+I did not start out intending to write a page scripting system. However, at some point it became clear that I could add one with essentially no work. This would not have been included in the system if it were not possible to add it with just this code (where $commandOutput contains the content of the *.html file on input and the HTML to be written to the browser at the end):
 
         if ($commandOutput.StartsWith('@"')) {
             try{
