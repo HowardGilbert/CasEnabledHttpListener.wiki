@@ -50,12 +50,15 @@ You are free to put arbitrarily complicated expressions in the $(), but that mak
 
 This "program" creates a list of 5 items. 
 
-1. <h1>Greetings</h1>
-Hello World, it is now 
+    1: <h1>Greetings</h1>
+    Hello World, it is now 
+    2: Saturday, December 30, 2017 2:33:47 PM
+    3: . In Universal time it is
+    4: Saturday, December 30, 2017 7:33:47 PM
+    5: .
 
-1. Saturday, December 30, 2017 2:33:47 PM
-1. . In Univesal time it is
-1. Saturday, December 30, 2017 7:33:47 PM
-1. .
+They get concatenated together with newlines between the items, but HTML ignores newlines and formats based only on markup tags. So in the Browser the elements (after the header) display as one paragraph of text.
 
+The rules for coding PowerShell in one of the DoSomething cases is essentially the same, so in theory you can write exactly the same kind of code in an active HTML page or a DoSomething case. The main difference is that in DoSomething you probably first create, delete, or update something and then you generate the HTML to report the results, while in the HTML page you just format data (or dynamically generate buttons or list elements or table rows from system data).
 
+This is not a substitute for ASP.NET and it would never be used for business report generation. It just provides a bit more programming flexibility and a bit more information for IT administration functions.
