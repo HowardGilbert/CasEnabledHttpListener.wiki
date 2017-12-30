@@ -59,8 +59,21 @@ This "program" creates a list of 5 items.
 
 They get concatenated together with newlines between the items, but HTML ignores newlines and formats based only on markup tags. So in the Browser the elements (after the header) display as one paragraph of text.
 
-When CasEnabledHttpListener received a URL request for an .html file, it read the content of the file into memory. It then looks to see if the first two characters in the file are @". If they are, then it executes the content of the file as a Powershell script and sends back the results of the execution. If the file does no begin with those two characters, then it sends back the content of the file as text (except for the special rule, explained in the Security Strategy page, that the string "$(Get-CSRFToken)" which looks like a Powershell expression is replaced in that text string with the value of the CSRFToken used to defeat Cross System Request Forgery)
+When CasEnabledHttpListener received a URL request for an .html file, it read the content of the file into memory. It then looks to see if the first two characters in the file are @". If they are, then it executes the content of the file as a Powershell script and sends back the results of the execution. If the file does no begin with those two characters, then it sends back the content of the file as text (except for the special rule, explained in the Security Strategy page, that the string "$(Get-CSRFTokenValue)" which looks like a Powershell expression is replaced in that text string with the value of the CSRFTokenValue used to defeat Cross System Request Forgery)
 
 The rules for coding PowerShell in one of the DoSomething cases is essentially the same, so in theory you can write exactly the same kind of code in an active HTML page or a DoSomething case. The main difference is that in DoSomething you probably first create, delete, or update something and then you generate the HTML to report the results, while in the HTML page you just format data (or dynamically generate buttons or list elements or table rows from system data).
 
 This is not a substitute for ASP.NET and it would never be used for business report generation. It just provides a bit more programming flexibility and a bit more information for IT administration functions.
+
+I did not start out intending to write a page scripting system. However, at some point it became clear that I could add one with essentially no work. This would not have been included in the system if it were not possible to add it with just this code (where $commandOutput contains the content of the *.html file)
+
+        if ($commandOutput.StartsWith('@"')) {
+            try{
+                $commandOutput = Invoke-Expression -Command $commandOutput
+            } catch {
+                $commandOutput = "Error during execution of the $filename. Report the following error:<br> $_"
+            }
+        } else {
+        	$commandOutput = $commandOutput -replace '$(Get-CSRFTokenValue)',$(Get-CSRFTokenValue)
+        }
+ 
