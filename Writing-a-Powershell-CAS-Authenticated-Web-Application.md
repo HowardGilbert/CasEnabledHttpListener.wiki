@@ -1,12 +1,8 @@
 ## Computer Preparation
 
-In production, this type of application has to run on a Windows Server. It does not use IIS, so do not enable the Windows IIS Web Server features and roles on that server. You can develop the code on any Windows 10 computer.
+This code does not depend on IIS or any Windows Server features. It can be run on Windows 10, although it is a common practice to require that production services be deployed on Server rather than Desktop versions of systems.
 
-Because this code must use https encryption, you need a Web Server Certificate and key. Microsoft generates a Certificate for the name "localhost" when you install Microsoft developer tools, like the free version of Visual Studio. Feel free to create your own, or alternately you can use the Certificate generated for your computer when you joined the yu.yale.edu Domain.
-
-At Yale Operations can be asked to obtain a Web Server Certificate when you request the production VM.
-
-As described in the general document on using HttpListener, someone with Admin privilege on the computer must install the Certificate in the LocalMachine Certificate store, then use the "netsh" command to associate that certificate with port 443, and then again use netsh to permit a user or group to run the application name on port 443.
+We require SSL encryption, so the machine requires a Certificate. As described in the general document on using HttpListener, someone with Admin privilege on the computer must install the Certificate in the LocalMachine Certificate store, then use the "netsh" command to associate that certificate with port 443, and then again use netsh to permit a user or group to run the application name on port 443.
 
 ## The "Application"
 
