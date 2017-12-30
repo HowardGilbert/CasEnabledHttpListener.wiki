@@ -6,17 +6,35 @@ We require SSL encryption, so the machine requires a Certificate. There is [a se
 
 ## The "Application"
 
-The application has a name which is part of the URL that navigates to the application.
+The Application is a Powershell script that imports the CasAuthenticatedHttpListenter module and then starts it. It must provide the DoSomething callback function which will be called by the Listener when a Form is submitted and an operation of some sort must be performed.
 
-When you  are developing on your desktop and use the "localhost" Certificate and address, then the URL to access an application named "useradmin" begins with:
+The application has a name which forms the top level of the "path" expression in the URL. If the appname is "contacts" then the URL you bind to when developing on your desktop is "https://localhost/contacts/" and the URL on some production server looks like "https://example.yale.edu/contacts/".
 
-https://localhost/useradmin
+That is all that is required by CasAuthenticatedHttpListener, but we strongly suggest that the the next piece of the URL be a verb and that parameters be provided either by the QueryString (on a GET) or by POST data. That means that the URL might continue as "https://hostname/contacts/create" or "https://xxxx/contacts/delete", but each verb is simply something that DoSomething parses and then acts on.
 
-When the application is deployed to a production server named "example.yale.edu", then the URL to access it begins:
+Although it is possible to generate the HTML forms using code in DoSomething, that sort of editing seems tedious. So you create a subdirectory in the directory that contains the application script an put HTML pages in it. You should also create a Home Page which should have the same filename as the applcation name (it is .\html\contacts.html).
 
-https://example.yale.edu/useradmin
+The general pattern is that a user navigates to "https://example.yale.edu/contacts/" and displays the home page. That in turn provides a menu of services that link to Forms in the \html\ subdirectory. Each form submits data to a verb implemented by the DoSomething routine.
 
-The only technically required use of the application name is as part of the URL, but once you have it, then it makes sense to use the same name for the directory that contains the modules and files, and the Powershell script in that directory that starts the application. So in this example, you might put everything in c:\apps\useradmin and then name the script that starts the application c:\apps\useradmin\UserAdminWebService.ps1.
+## The "Contacts" Example 
+
+We need an example application that does something that any organization might want to do that requires higher privileges. A Contact is an Active Directory object that creates entries for people who are not users (they cannot login or use network services) but they have directory information and typically an email address. A common use of a Contact is to create an entry in the Outlook directory for someone who does not have a Yale Microsoft email account.
+
+Since Contacts involve no grant of privilege to anyone, this is a fairly safe thing to allow users to do on demand, but you may want to place limits on what types of Contacts are created and you may want to track who created them so they can be cleaned up later on. Since the requirements, limitations, and conventions are different for each institution, this is a good example because some minimal custom programming is the easiest way to implement the service. 
+
+So in a walk-through, the user navigates to the /contacts/ URL and sees the Home Page. It describes a set of operations like create and delete, although giving specific requirements the operations might be more specific like:
+
+> Create a Contact in the Outlook directory for an undergraduate Email account in the Yale Google G Suite "Eliapps" system.
+
+A more specific operation like this has simpler approval rules (anyone can do it) and simpler traking (the Contact should be deleted when the student graduates and loses his Google Email account). An entirely different set of operations might be associated with crating a Contact for a consultant, or someone at a peer school, or a faculty member on sabbatical. 
+
+The menu option on the Home Page links to an HTML Form (in the \html\ subdirectory) that gets the additional information. In the G Suite example, you might provide the Netid or the G Suite account name.
+
+This could link to a confirmation page that displays more about the user you have selected to make sure this is the right person. Pressing Submit will then trigger the action. Because extracting information about a user involves code, the confirmation could be done by the DoSomething function or by embedding simple PowerShell in an HTML page.
+
+The action will be performed in the DoSomething function. Typically it will be one case in a switch statement based on the verb.
+
+## The Application Script
 
 The application script has to define a global function named "DoSomething", then it has to import the CasEnabledHttpListener.psm1 module, and finally it has to call Start-CasEnabledHttpListener passing the chosen appname and the hostname (specifically the name on the Certificate assigned to Port 443.
 
