@@ -74,6 +74,6 @@ I did not start out intending to write a page scripting system. However, at some
                 $commandOutput = "Error during execution of the $filename. Report the following error:<br> $_"
             }
         } else {
-        	$commandOutput = $commandOutput -replace '$(Get-CSRFTokenValue)',$(Get-CSRFTokenValue)
+        	$commandOutput = $commandOutput -replace '\$\(Get-CSRFTokenValue\)',$(Get-CSRFTokenValue)
         }
  
