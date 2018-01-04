@@ -29,14 +29,18 @@ You configure networking features on the Windows system with a utility called "n
 
 In Administrator mode Command prompt, past the first part up to the certhash=. Now past the thumbprint of the certificate you selected above from the list. Then add the appid={...} trash from the example above (the applid is required but meaningless, so you can paste any junk value you want as long as you keep the format).
 
+Don't close the netsh window because you have one more thing to do.
+
 ## Access Control
 
-In many operating systems, in order to bind to port 80 or 443 you have to be running as root or "in administrator mode". In Windows, someone with admin privilege can assign a particular port and application name to a specific user or group. Again, you use the netsh command in "run as administrator" command prompt:
-Grant Access
+In most operating systems to bind to a low numbered port like 80 or 443 you have to be running as "root". However, here we are not trying to control the entire port, just to share it for one $appname, so an administrator can issue a command allowing one specific userid (or all the users in one specific local group) to bind to that appname. Again this is done with netsh:
 
-    C:\WINDOWS\system32>netsh http add urlacl url=http://localhost:80/manageusers user=yale\s_usermgmt
-    URL reservation successfully added
-    C:\WINDOWS\system32>netsh http add urlacl url=https://localhost:443/manageusers user=yale\s_usermgmt
+    netsh http add urlacl url=http://localhost:80/manageusers user=yale\s_usermgmt
     URL reservation successfully added
 
-At Yale, service accounts (that represent applications instead of people) begin with "s_". These commands reserve the "manageusers" application on port 80 and 443 for the "s_usermgmt" userid in the Yale domain. An administrator must run these commands, but once they are run these users can bind to the port and appname in normal non-admin mode. If you need to run an application under different userids, then use a group name instead of an individual username in these commands. 
+    netsh http add urlacl url=https://localhost:443/manageusers user=yale\s_usermgmt
+    URL reservation successfully added
+
+The user= can be defined on the local machine or the AD domain, and it can be a userid of one developer or a group. The command has to be entered exactly as shown (with both https: and :443 although in other contexts the port is assumed). The $appname on the end ("manageusers" in this example) then becomes available to programs run by the user or group configured. 
+
+To change this, delete the old urlacl and then repeat the command with a new user=.
