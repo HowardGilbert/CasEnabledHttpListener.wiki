@@ -23,21 +23,19 @@ An HttpListener binds to a URL prefix. Here we bind to the default ports (80 and
 
 HttpListener can support the IntegratedWindowsAuthentication scheme, but to use CAS protocol Microsoft has to regard the connection as unauthenticated.
 
-We have to Start() the HttpListener object, then loop calling its GetContext() method. Each call stops the application and causes it to wait for the next Web Request to arrive on port 443. You can cancel the process or, if it is running interactively, you can close the Window, but there is no Powershell way to beak out of the wait for the next request. On the other hand, it is relatively easy to go to a Browser and just send some request to the application. This is why it is common to have a "ping" URL operation to determine if the application is running and an "exit" URL operation that only the application administrator can use to shut the application down remotely.
+We have to Start() the HttpListener object, then loop calling its GetContext() method. GetContext() waits for the next HTTP request to arrive, and you cannot break out of that wait using any Powershell development mechanism (except to stop the application process completely by closing its window). A recommended convention is to have an "https://$hostname/$appname/ping" URL that your program accepts and returns a page with nothing but "Running". If you application is waiting for a request, you can always wake it up with the "ping".
       
     $global:ContinueHttpProcessing = $true
     $listener.Start()
     try {
         while ($global:ContinueHttpProcessing) {
             [System.Net.HttpListenerContext] $context = $listener.GetContext()
-            
             # Process the request, as described below
-            
         }
  
-   } finally {
+    } finally {
        $listener.Stop()
-   }
+    }
 
 This first outer try {} finally{} block is probably unnecessary. It is a common best practice in most programming languages to guarantee that you close anything you open, but in Powershell the objects will be closed when the program ends anyway.
 
