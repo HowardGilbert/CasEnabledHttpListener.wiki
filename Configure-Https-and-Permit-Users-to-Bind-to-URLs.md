@@ -1,10 +1,10 @@
 ## Install SSL Certificate to Windows
 
-Normally you install the SSL Certificate to the reverse proxy application. However, when the reverse proxy is built into the Windows Kernel, you then have to install the Certificate to the Windows OS.
+To use https: (encrypted HTTP) you need a Certificate and a Private Key associated with port 443. In other arrangements you install the Certificate to a Web Server (apache, Tomcat, Jetty, nginix), but when you are using Windows built in HTTP support, you install them into Windows itself.
 
-Windows has a Certificate store for users and for the computer itself. Typically you just double-click a file containing the Certificate and Key, although you can also get a Certificate from the AD Domain over the network. For SSL, the Certificate goes in the Local Machine store.
+This is not the place to discuss Certificates and how you get them. Some administrator already knows how this is done for every other type of Server. So if you have a Certificate, then copy it as a file to the Windows Server and double click it in File Explorer. This will launch the Certificates utility which will give you the opportunity to install it in the default place, which should be the LocalMachine part of the Certificate store. 
 
-You can list the "personal" certificates installed for your Windows computer with the following Powershell command:
+Once installed, it will show up when you list the Certificates belonging to the computer with the following Powershell command:
 
     > dir Cert:\LocalMachine\My
     PSParentPath: Microsoft.PowerShell.Security\Certificate::LocalMachine\My
@@ -16,18 +16,18 @@ You can list the "personal" certificates installed for your Windows computer wit
     4AACCF406261DDA6D4565C8966E5D3B13CBAADC9  CN=localhost                                                                                                     
     2FFE0C2262531DC4419AB2F9DBD3DF2727CC5742  CN=example.yu.yale.edu
 
-Powershell treats the Certificate Store as if it were a filesystem. So when you do a "dir" or "ls" on the "Cert:' device with this path name, it lists the Certificate objects associated with the local computer.
+The "Thumbprint" is a unique hash calculated from the Certificate contents and serves as the "name" of the certificate (because you could have two different certificates in which all the visible attributes like hostname are identical).
 
-The "Thumbprint" is a unique hash calculated from the Certificate contents and serves as the "name" of the certificate (because you could have two certificates in which all the visible attributes like hostname are identical).
+A self-signed development Certificate for "localhost" may already have been installed by Microsoft development tools. If not, you can create it. This is the easiest way to debug an application on your desktop, by binding to and using "https://localhost/$appname". However, to use it you have to install that Certificate as an Exception in you Chrome of Firefox browser. To install in production on a Windows Server, you need a real Certificate that Browsers already accept.
 
-You can generate your own self signed test certificate, but when you install Microsoft development tools like the free edition of Visual Studio it installs a certificate for "localhost" that you can use for debugging. Alternately, a computer that has joined the Yale domain also gets a "yu.yale.edu" certificate. To use these certificates you may need to install them into the Browser you will be using for testing. To expose your application to the general public, you want a real Web Server Certificate that all browsers will automatically accept.
+So from this list you choose the thumbprint of the Certificate you want to associate with 443 (or install a different certificate and rerun the list). Copy the thumbprint to the clipboard.
 
-To configure the http.sys functions, you run a Command Prompt window in "run as administrator" mode. You can do things in Powershell, but then you have to escape special characters like "{" and "}" that Powershell would otherwise regard as its own. Network administration uses the "netsh" command:
+You configure networking features on the Windows system with a utility called "netsh.exe". You cannot run this program in Powershell (it is on a vary short list of programs Powershell will not run), and it requires "Run as administrator" mode in Command Prompt (cmd.exe). 
 
-    C:\WINDOWS\system32>netsh http add sslcert ipport=0.0.0.0:443 certhash=4AACCF406261DDA6D4565C8966E5D3B13CBAADC9 appid={00112233-4455-6677-8899-AABBCCDDEEFF}
+    netsh http add sslcert ipport=0.0.0.0:443 certhash=4AACCF406261DDA6D4565C8966E5D3B13CBAADC9 appid={00112233-4455-6677-8899-AABBCCDDEEFF}
     SSL Certificate successfully added
 
-The value of certhash is the thumbprint of one of the installed LocalMachine certificates listed above. The appid parameter is required, but the value is junk and the value given here (001122 ...) is perfectly acceptable and completely meaningless. Just type it in, or paste it from the example above.
+In Administrator mode Command prompt, past the first part up to the certhash=. Now past the thumbprint of the certificate you selected above from the list. Then add the appid={...} trash from the example above (the applid is required but meaningless, so you can paste any junk value you want as long as you keep the format).
 
 ## Access Control
 
