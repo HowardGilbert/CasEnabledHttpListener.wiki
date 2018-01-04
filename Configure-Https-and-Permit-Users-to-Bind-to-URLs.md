@@ -42,5 +42,6 @@ In most operating systems to bind to a low numbered port like 80 or 443 you have
     URL reservation successfully added
 
 The user= can be defined on the local machine or the AD domain, and it can be a userid of one developer or a group. The command has to be entered exactly as shown (with both https: and :443 although in other contexts the port is assumed). The $appname on the end ("manageusers" in this example) then becomes available to programs run by the user or group configured. 
+Repeat this netsh command for each $appname you want to use. 
 
 To change this, delete the old urlacl and then repeat the command with a new user=.
