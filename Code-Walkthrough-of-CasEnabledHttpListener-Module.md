@@ -72,7 +72,30 @@ The first parameter is an HTTP status code. You can use this to generate traditi
 
 The CasClient module exposes the Get-CasUser function. You pass the context, and it either returns the Netid or else it returns $null when it has redirected the Browser (to the CAS login for example). At this point, "continue" goes back to GetContext() and waits for the Browser to return from the Redirect.
 
-##Forms
+## URL Handling
+
+There are a bunch of tests that generate a bunch of Redirects. The Home Page is "https://$hostname/$appname/" as a URL, although most applications allow it to send back the \html\$appname.html page.
+
+"http://$hostname/$appname/*" is redirected to the Home Page because it is not SSL.
+"https://$hostname/$appname" is redirected to the Home Page to get the required "/" added to the end of the URL.
+(incidentally, the CasClient always redirects to the Home Page after a new login)
+
+To avoid Cross System Request Forgery (CSRF) we do not allow any other computer to redirect or link to any page other than the Home Page. It remains to be seen whether the best response is to generate an error message or just silently Redirect to the Home Page when this error occurs.
+
+## The Reference Model
+
+You have some flexibility to ignore this when you write your DoSomething function, but the general plan is that the Home Page links to a set of Forms. Each form is named for some operation name, and the form whose URL is
+
+     https://$hostname/$appname/$operation.html
+
+(but which is actually the \html\$operation.html) file presents a set of Input boxes that the user fills in to request $operation, and then the form is Submitted to
+
+    https://$hostname/$appname/$operation
+
+CasEnabledHttpListener detects the request for a *.html page and sends back the page. It parses the response (extracting form varables from POST data) and validates the CSRFToken, then calls the DoSomthing function to actually perform $operation whatever it is. 
+
+
+## Forms
 
 We have no programmable JSP page. HTML pages are static text files, typically rather bland Forms.
 
