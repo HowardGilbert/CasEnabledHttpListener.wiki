@@ -97,26 +97,23 @@ CasEnabledHttpListener detects the request for a *.html page and sends back the 
 
 ## Forms
 
-We have no programmable JSP page. HTML pages are static text files, typically rather bland Forms.
+The CasEnabledHttpListener module automatically sends back files in response to URLs that request a *.html page (or css, js, jpg). There are two internal functions that do most of the work:
 
-Put these HTML pages and the CSS, Javascript, and image files they reference in the "html" subdirectory of your application (under the directory that contains Powershell scripts and modules).
+	$filename = Get-FilenameFromUrl($url)
+					
+	if ($filename) {
+		if (!(Test-Path -Path $filename)) {
+			throw New-HttpError 404 "File Not Found"
+		}
+		$commandOutput = Get-ContentFromFile $filename $context
+	}
 
-Although the *.html files are in a subdirectory, it is usually convenient to treat them as being in the root directory of the application. Therefore, if the user enters a URL for
+Get-FilenameFromURL examines the URL to see if it appears to reference an file (/*.hmtl or /html/*.*) and generates a filename of the file to send back. We test to see if the file exists, and if so the Get-ContentFromFile function reads the file into memory, executes any embedded Powershell expressions, and returns back either text (for most file) or an array of bytes (for binary files like jpg. 
 
-https://example.yale.edu/useradmin/unlock-user.html
-
-Then even though the URL makes it appear that menu.html is in the application root directory, this module looks for the file useradmin\html\menu.html. The user can also type the URL:
-
-https://example.yale.edu/useradmin/html/unlock-user.html
-
-to get to the same file, but you have to choose one URL or the other to give to users, so that you can create the correct reference to CSS, JS, and image files (which need an "html/file.css" type reference if the HTML form appears to be in the root, but a simple "file.css" reference if the HTML page appears to be in the "/html/" subdirectory from the point of view of the Browser URL).
-
-Any URL that doesn't reference the "/html/" subdirectory or isn't a "*.html" file in the application root is passed to the DoSomething function for processing.
+Any URL that does not designate a file is sent to the DoSomething function.
 
 ##DoSomething
 
-After authentication, any URL that is not a file is passed to the DoSomething callback function provided by the application script that loaded this module.
-Generate the Response
 
 When DoSomething passes back a text string (which has been stored in the $commandOutput variable), embed that string in an HTTP response:
 
