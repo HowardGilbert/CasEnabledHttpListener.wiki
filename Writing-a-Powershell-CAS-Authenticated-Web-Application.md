@@ -6,15 +6,43 @@ We require SSL encryption, so the machine requires a Certificate. There is [a se
 
 ## The "Application"
 
-The Application is a Powershell script that imports the CasAuthenticatedHttpListenter module and then starts it. It must provide the DoSomething callback function which will be called by the Listener when a Form is submitted and an operation of some sort must be performed.
+Externally an application is a set of functions performed by URLS under the prefix
 
-The application has a name which forms the top level of the "path" expression in the URL. If the appname is "contacts" then the URL you bind to when developing on your desktop is "https://localhost/contacts/" and the URL on some production server looks like "https://example.yale.edu/contacts/".
+    https://$hostname/$appname
 
-That is all that is required by CasAuthenticatedHttpListener, but we strongly suggest that the the next piece of the URL be a verb and that parameters be provided either by the QueryString (on a GET) or by POST data. That means that the URL might continue as "https://hostname/contacts/create" or "https://xxxx/contacts/delete", but each verb is simply something that DoSomething parses and then acts on.
+The $hostname is replaced by the particular name for the server computer in the X.509 certificate previously bound to port 443 using the netsh command. Each application is a Powershell script that is started under a userid that has been granted permission to bind to this URL prefix by the netsh command. It is also helpful if that userid has Windows permissions to access Active Directory or any other service that uses Windows userid authentication.
 
-Although it is possible to generate the HTML forms using code in DoSomething, that sort of editing seems tedious. So you create a subdirectory in the directory that contains the application script an put HTML pages in it. You should also create a Home Page which should have the same filename as the applcation name (it is .\html\contacts.html).
+Several different scripts with different appnames can share the same port, and they can even share the same directory on disk. They may or may not run under the same userid. Each script imports the CasAuthenticatedHttpListener module and calls the Start-CasEnabledHttpListener function, passing the hostname and appname parameters:
 
-The general pattern is that a user navigates to "https://example.yale.edu/contacts/" and displays the home page. That in turn provides a menu of services that link to Forms in the \html\ subdirectory. Each form submits data to a verb implemented by the DoSomething routine.
+    Import-Module "$PSScriptRoot\CasEnabledHttpListener.psm1" 
+    Start-CasEnabledHttpListener -appname $appname -hostname $hostname
+
+The application script defines a global function named DoSomething to be called whenever an action is requested.
+
+## The Home Page
+
+There would be security problem if a user authenticated to an administrative application like this, and then some other page on some other host were able to Redirect the browser to trigger some administrative function under the established credentials. This is commonly known as Cross System Request Forgery (CSRF). The only way to avoid this is to force the Browser to start at the Home Page and then, under the control of the end user at the keyboard, navigate to a particular operation and provide the necessary parameters manually.
+
+Most Web Servers have a home page called "index.html" or something similar. However, to allow more than one application to share a set of modules and run from the same script directory, the Home Page URL is "https://$hostname/$appname/" and what is sent back to the user is the \html\$appname.html file. Generally speaking, if a bookmark or other type of redirect or POST tries to "jump into the middle" of a sequence of application pages, the user gets an error message and is then sent back to the Home Page.
+
+A very simple application with limited input could just have the Home Page with one Form. However, more generally the Home Page will have an initial form with fields that gather initial data and buttons that select from secondary forms that gather additional more specific parameters for specific operations.
+
+Each page including the Home Page must contain a form with the following hidden field:
+
+    <input type='hidden' name='CSRFToken' value='$(Get-CSRFTokenValue)' />
+
+This token is generated at the home page and is then passed from page to page as a guarantee that the person who authenticated at the beginning is in control and entering data and making selections.
+
+A form posts data to an operation in the DoSomething routine. 
+
+    <form action='manageusers' method='POST' >
+    <p>Enter the Netid you want to manage. The next page will display the account information.</p>
+    <p>Netid:  <input name='Netid' type='text' value='' /></p>
+    <input type='hidden' name='CSRFToken' value='$(Get-CSRFTokenValue)' />
+    <input type='submit' value='Submit' />
+    </form>
+
+In this example, the action='manageusers' in the form causes the DoSomthing function to be called with a URL of "https://$hostname/$appname/manageusers". We call "manageusers" the verb, and the form fields are the requestParameters. DoSomething decides what to do next. Typically DoSomething has a big switch statement with one case for every verb-name defined by the application.  
 
 ## The "Contacts" Example 
 
