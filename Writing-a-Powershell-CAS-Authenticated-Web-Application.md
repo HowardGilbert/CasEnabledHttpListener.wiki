@@ -10,9 +10,11 @@ Externally an application is a set of functions performed by URLS under the pref
 
     https://$hostname/$appname
 
-The $hostname is replaced by the particular name for the server computer in the X.509 certificate previously bound to port 443 using the netsh command. Each application is a Powershell script that is started under a userid that has been granted permission to bind to this URL prefix by the netsh command. It is also helpful if that userid has Windows permissions to access Active Directory or any other service that uses Windows userid authentication.
+The $hostname is replaced by the particular name for the server computer in the X.509 certificate previously bound to port 443 using the netsh command. Each application is a Powershell script that is started under a userid that has been granted permission to bind to this URL prefix by the netsh command. It is also helpful if that same userid has Windows permissions to access Active Directory, databases, or any other service that uses Windows userid authentication.
 
-Several different scripts with different appnames can share the same port, and they can even share the same directory on disk. They may or may not run under the same userid. Each script imports the CasAuthenticatedHttpListener module and calls the Start-CasEnabledHttpListener function, passing the hostname and appname parameters:
+You write the Application scripts, or you at least adapt code that you get from someone else. 
+
+Several different scripts with different appnames can share the same port, and they can even share the same directory on disk. They may or may not run under the same userid. Each script imports the CasAuthenticatedHttpListener module and calls the Start-CasEnabledHttpListener function, passing the hostname and appname parameters. Generally the last two statements in any Application script are:
 
     Import-Module "$PSScriptRoot\CasEnabledHttpListener.psm1" 
     Start-CasEnabledHttpListener -appname $appname -hostname $hostname
@@ -61,15 +63,15 @@ After some validity checks (the caller is in an AD Group autorized to use the pr
 
 ## View or Controller?
 
-You can run Powershell script in a case of the DoSomething function that matches the verb in the request, or you can embed Powershell in the HTML file. 
+One widely used framework for Web programming is MVC (Model, View, Controller). 
 
-One widely used framework for Web programming is MVC (Model, View, Controller). However, MVC is typically used when the Web Server can maintain some sort of Session so there is data about the operation (the "Model" part) held in memory between requests. We have no such in memory session data. 
+The "Model" is the business data representing an account, order, invoice, or whatever. For this framework, the Model is typically the set of accounts associated with a user identity: the AD objects, Azure AD objects, Google G Suite User entry, HR database, Student database, Email accounts, etc. Because of the limitations on Powershell, we cannot maintain this type of data in memory between transactions, so all the stuff has to be reloaded every time an HTTP request arrives. This is not typically the way the Model in MVC works.
 
 However, the DoSomething function can be regarded as the Controller part. It receives a user Request in the form of a verb and some parameters, and if there is going to be any action (an account created, modified, or deleted) then traditionally that is the Controller's job.
 
 The next HTML page returned is the View. After performing an operation, the response may just be a text string. However, if it is a file, then Powershell script embedded in the page can be used to generate and display tables, make decisions about what to display, and suppress from a menu options that are not valid for this user or his current state. 
 
-Put another way, script embedded in a page should never change the state of the system accounts. It should just decide what the user sees.
+Put another way, code in the DoSomething function can change user accounts, but code in the HTML page should just decide what the user sees in response.
 
 ## DoSomething Arguments
 
@@ -82,7 +84,7 @@ Put another way, script embedded in a page should never change the state of the 
         )
      ...
 
-The $context parameter gets the HttpListenerContext object returned by the HttpListener when a new request arrives. It has properties for the Request and Response objects that are the usual elements of all Web application APIs (as in the Java Servlet API).
+The $context parameter gets the HttpListenerContext object returned by the HttpListener when a new request arrives. It has properties for the Request and Response objects that are the usual elements of all Web application APIs (as in the Java Servlet API). Google for HttpListenerContext and read the Microsoft document on the class, its fields, and its methods.
 
 The $RequestedBy parameter is set to the Netid (the user name returned by the CAS authentication).
 
@@ -90,7 +92,7 @@ The $RequestParameters is a hashtable containing the data from the Form. The key
 
 The DoSomething function returns text that is inserted between the "<body>" and the "</body>" in the response sent back to the browser. A simple message can be just sent as a string, but you will probably want to format anything more complicated with actual HTML. Powershell provides the ConvertTo-Html cmdlet to format the properties of an object or list of objects as HTML tables.
 
-If you are used to filling in a Response object yourself, then manipulate the $context.Response object directly, call $context.Response.Close() when you are done, and return $null instead of a text string.
+If you are used to filling in a Response object yourself, then manipulate the $context.Response object directly, call $context.Response.Close() when you are done, and return $null instead of text strings.
 
 If you want to set an error Status Code as well as returning a text message, then you can throw an object generated by the New-HttpError cmdlet instead of returning text.
 
@@ -120,55 +122,12 @@ With "-Recursive", the Get-ADGroupMember returns AD User objects that are direct
 
 With these groups of Netids, you can determine if someone is authorized to perform a command using the expression "$ServiceAdmins -contains $requestedBy" (remember, $requestedBy is passed to DoSomething and is the Netid of the user making the request as determined by their CAS login).
 
-## Command Name (Suggestion)
+## The Return 
 
-The typical code in DoSomething extracts the command from either the path (after the appname) or from a parameter named command in the query string:
+If the return is a simple sentence, then you do not require HTML formatting. A verb "ping" that returns "Running" generates a page "<body>Running</body>" which displays correctly without any formatting.
 
-    [System.Net.HttpListenerRequest]$request = $context.Request
-    $url= $request.Url
-    if ($url.Segments.Length -gt 2) {
-        $command = $url.Segments[2]
-    } else {
-        $command = $request.QueryString["command"]
-    }
+However, Powershell functions do not just return a single object. They frequently return a List of objects. When this happens, each object in the List is turned into a String, and the objects are combined by inserting a Newline between each successive object.
 
-The Url.Segments property is a text array with a dummy first entry, so if the URL is "https://hostname/useradmin/ping" then $url.Segments[1] is "useradmin" and $url.Segments[2] is "ping".
+Since we are generating an HTML page, each object is typically an HTML fragment. It could be a paragraph, table, <input> element, or whatever structure you want to generate. 
 
-Once you have a command, it is convenient to use the Powershell "switch" structure with cases. The syntax is:
-
-    switch ($command.toLower()) {
-    'ping' {
-        return "Running"
-    }
-    'info' {
-        $NetidParameter = $request.QueryString["Netid"]
-        return (Get-ADuser $NetidParameter -Properties *|
-                ConvertTo-Html -Property GivenName,Surname,mail,Title -Fragment -As List)
-    }
-    # Other commands go here
- 
-    default {
-        return "Unrecognized command $command"
-    }
-    }
-
-If the return is a simple sentence, then you do not require HTML formatting. When ping returns "Running" the page that goes back is "<body>Running</body>" which displays correctly.
-
-The info command does a bit of complicated Powershell that should be explained.
-
-Get-ADUser (case insensitive) is a cmdlet to look someone up in Active Directory. The first parameter can be a sAMAccountName which at Yale is the Netid returned by CAS. Since Get-ADUser defaults to generating an object with only a few properties, adding the "-Properties *" parameter causes it to generate an object with every property the AD actually has.
-
-The pipe passes the object on to the next cmdlet.
-
-ConvertTo-HTML takes an object or list of objects and generates a Table. By default the rows are objects and the columns are properties, but since in this case there will be only one object, it is more reasonable to create a table with two columns (Name and Value) and then one row for every Property in the object. This format is selected by the "-As List" option. "-Fragment" tells it to leave out the page level elements (body for example) so you can combine more than one ConvertToHTML commands to produce a page with multiple tables. The "-Property" list selects properties of the object that you want to format (you can't specify the properties in the Get-ADUser because that cmdlet always adds about 10 properties whether you ask for them or not, and here we don't want most of them to print out).
-
-What gets returned from the "info" case in the DoSomething $command switch is:
-
-    <table>
-    <tr><td>GivenName:</td><td>Howard</td></tr>
-    <tr><td>Surname:</td><td>Gilbert</td></tr>
-    <tr><td>mail:</td><td>howard.gilbert@yale.edu</td></tr>
-    <tr><td>Title:</td><td>Senior Software Engineer</td></tr>
-    </table>
-
-Which can be the only thing in the page or can be part of a more complex set of formatted object using the same basic syntax. 
+The Powershell ConvertTo-HTML function takes an object, or a list of objects of the same type, and generates a Table. This is convenient and saves a lot of work creating one text object that becomes part of the resulting page. 
