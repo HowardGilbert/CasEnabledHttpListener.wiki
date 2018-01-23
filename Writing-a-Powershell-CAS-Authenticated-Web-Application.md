@@ -59,7 +59,9 @@ In this example, the action='setnetid' causes the Browser to construct a URL of 
 	    return Get-ContentFromFile $filename		
 	 }
 
-After some validity checks (the caller is in an AD Group autorized to use the program, the Netid was provided and exists in AD) then the Set-CurrentNetid cmdlet is called to load information about the user and then the \html\manageuser.html page is displayed. That page happens to contain a lot of script that displays all sorts of information about the selected Netid before presenting a menu of operations valid for that particular user.
+First come validity checks (the caller is in the HelpDesk AD Group authorized to call this verb, the Netid was provided and exists in AD). Then there is a Yale written function (Set-CurrentNetid) that calls some standard (AD, AzureAD, G Suite) and some Yale-specific modules (Email Alias management, Identity database). It loads into memory all the information about this Netid for use by the next step.
+
+However, this is a preliminary operation and makes no changes. Instead, it sends back the \html\manageuser.html page. It turns out that Powershell in that page displays a lot of the information loaded about the user and decides based on the current state what possible operations might be allowed.
 
 ## View or Controller?
 
