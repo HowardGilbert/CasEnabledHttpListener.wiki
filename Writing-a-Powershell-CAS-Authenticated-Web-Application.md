@@ -23,109 +23,70 @@ The application script defines a global function named DoSomething to be called 
 
 There would be security problem if a user authenticated to an administrative application like this, and then some other page on some other host were able to Redirect the browser to trigger some administrative function under the established credentials. This is commonly known as Cross System Request Forgery (CSRF). The only way to avoid this is to force the Browser to start at the Home Page and then, under the control of the end user at the keyboard, navigate to a particular operation and provide the necessary parameters manually.
 
-Most Web Servers have a home page called "index.html" or something similar. However, to allow more than one application to share a set of modules and run from the same script directory, the Home Page URL is "https://$hostname/$appname/" and what is sent back to the user is the \html\$appname.html file. Generally speaking, if a bookmark or other type of redirect or POST tries to "jump into the middle" of a sequence of application pages, the user gets an error message and is then sent back to the Home Page.
+Most Web Servers have a default page frequently named "index.html" which is provided when the URL specifies a directory but no file name. We want to allow a single script directory to support more than one application, so we need a home page file name that is different for every application. We therefore use the \html\$appname.html file. Therefore, the URL "https://$hostname/$appname/" is your preferred bookmark, but it is treated as if it were "https://$hostname/$appname/$appname.html". You should not bookmark any other pages in the application.
 
-A very simple application with limited input could just have the Home Page with one Form. However, more generally the Home Page will have an initial form with fields that gather initial data and buttons that select from secondary forms that gather additional more specific parameters for specific operations.
+The Home Page should provide navigation, directly or through intermediate pages, to every other page/form in the application. You may provide some parameters on the home page, then select an option that requires more information and displays a form with the extra parameters. Because there is no Session, the parameters entered on previous forms must be carried forward to the next form as input (typically hidden) fields. 
 
 Each page including the Home Page must contain a form with the following hidden field:
 
     <input type='hidden' name='CSRFToken' value='$(Get-CSRFTokenValue)' />
 
-This token is generated at the home page and is then passed from page to page as a guarantee that the person who authenticated at the beginning is in control and entering data and making selections.
+This token is generated at the home page and is then passed from page to page as a guarantee that the person who authenticated at the beginning is in control and entering data.
 
-A form posts data to an operation in the DoSomething routine. 
+The action attribute on the form element can be thought of as as "verb". It becomes the third component of the URL path.
 
-    <form action='manageusers' method='POST' >
+    <form action='setnetid' method='POST' >
     <p>Enter the Netid you want to manage. The next page will display the account information.</p>
     <p>Netid:  <input name='Netid' type='text' value='' /></p>
     <input type='hidden' name='CSRFToken' value='$(Get-CSRFTokenValue)' />
     <input type='submit' value='Submit' />
     </form>
 
-In this example, the action='manageusers' in the form causes the DoSomthing function to be called with a URL of "https://$hostname/$appname/manageusers". We call "manageusers" the verb, and the form fields are the requestParameters. DoSomething decides what to do next. Typically DoSomething has a big switch statement with one case for every verb-name defined by the application.  
+In this example, the action='setnetid' causes the Browser to construct a URL of the form "https://$hostname/$appname/setnetid", and it is convenient to structure the DoSomething function to locate "setnetid" in the URL and use it as the selector variable in a big switch/case statement. For each verb used by some form, there is a case with a matching name.
 
-## The "Contacts" Example 
+	'manageusers' {
+            if (-not $HelpDesk -contains $requestedBy) {
+                return "You are not authorized to issue this request"
+            }
+            if (!$netid) {throw New-HttpError BadRequest "Missing Netid parameter" }
+            $testuser = Get-ADUser -Identity $netid
+            if (!$testuser) {throw New-HttpError NotFound "$netid not in Active Directory" }
 
-We need an example application that does something that any organization might want to do that requires higher privileges. A Contact is an Active Directory object that creates entries for people who are not users (they cannot login or use network services) but they have directory information and typically an email address. A common use of a Contact is to create an entry in the Outlook directory for someone who does not have a Yale Microsoft email account.
+            Set-CurrentNetid $netid
+	    $filename = "$PSScriptRoot\html\manageuser.html"
+	    return Get-ContentFromFile $filename		
+	 }
 
-Since Contacts involve no grant of privilege to anyone, this is a fairly safe thing to allow users to do on demand, but you may want to place limits on what types of Contacts are created and you may want to track who created them so they can be cleaned up later on. Since the requirements, limitations, and conventions are different for each institution, this is a good example because some minimal custom programming is the easiest way to implement the service. 
+After some validity checks (the caller is in an AD Group autorized to use the program, the Netid was provided and exists in AD) then the Set-CurrentNetid cmdlet is called to load information about the user and then the \html\manageuser.html page is displayed. That page happens to contain a lot of script that displays all sorts of information about the selected Netid before presenting a menu of operations valid for that particular user.
 
-So in a walk-through, the user navigates to the /contacts/ URL and sees the Home Page. It describes a set of operations like create and delete, although giving specific requirements the operations might be more specific like:
+## View or Controller?
 
-> Create a Contact in the Outlook directory for an undergraduate Email account in the Yale Google G Suite "Eliapps" system.
+You can run Powershell script in a case of the DoSomething function that matches the verb in the request, or you can embed Powershell in the HTML file. 
 
-A more specific operation like this has simpler approval rules (anyone can do it) and simpler traking (the Contact should be deleted when the student graduates and loses his Google Email account). An entirely different set of operations might be associated with crating a Contact for a consultant, or someone at a peer school, or a faculty member on sabbatical. 
+One widely used framework for Web programming is MVC (Model, View, Controller). However, MVC is typically used when the Web Server can maintain some sort of Session so there is data about the operation (the "Model" part) held in memory between requests. We have no such in memory session data. 
 
-The menu option on the Home Page links to an HTML Form (in the \html\ subdirectory) that gets the additional information. In the G Suite example, you might provide the Netid or the G Suite account name.
+However, the DoSomething function can be regarded as the Controller part. It receives a user Request in the form of a verb and some parameters, and if there is going to be any action (an account created, modified, or deleted) then traditionally that is the Controller's job.
 
-This could link to a confirmation page that displays more about the user you have selected to make sure this is the right person. Pressing Submit will then trigger the action. Because extracting information about a user involves code, the confirmation could be done by the DoSomething function or by embedding simple PowerShell in an HTML page.
+The next HTML page returned is the View. After performing an operation, the response may just be a text string. However, if it is a file, then Powershell script embedded in the page can be used to generate and display tables, make decisions about what to display, and suppress from a menu options that are not valid for this user or his current state. 
 
-The action will be performed in the DoSomething function. Typically it will be one case in a switch statement based on the verb.
+Put another way, script embedded in a page should never change the state of the system accounts. It should just decide what the user sees.
 
-## The Application Script
-
-The application script has to define a global function named "DoSomething", then it has to import the CasEnabledHttpListener.psm1 module, and finally it has to call Start-CasEnabledHttpListener passing the chosen appname and the hostname (specifically the name on the Certificate assigned to Port 443.
-
-The call to Start-CasEnabledHttpListener does not return. It sets up the Listener on port 443, authenticates users to CAS, handles requests for static html/css/js files, and then does a callback to the DoSomething function you provided. DoSomething is passed the HttpListenerContext object which in turn points to the Request object (that contains the URL and parameters) and the Response object used to generate the reply.
-
-Your script runs under whatever userid starts it. That user may have Account Operator privileges in the AD Domain, or it may have special database passwords. It authenticates the caller using CAS, then performs operations requested by the caller using its own elevated privilege and secrets. Coding is as simple as writing a script to run on your desktop, but now you can deliver admin functions to less privileged users through a Web Service interface.
-
-## Suggestions
-
-You can write a DoSomething function that processes any URL syntax you choose. However, we suggest that is is easier to organize an application based on the following URL model:
-
-https://hostname/appname/verb?parameter1=value1&parameter2=value2
-
-If you adopt this model, your application can expose many different operations represented by different versions of the "verb" and appropriate parameters for each operation.
-
-Users can learn to type in the verb and parameter, but the second suggestion is to create simple HTML forms with Action="verb" and <input name="parameter1"> text input fields.
-
-The CasEnabledHttpListener automatically sends back to the user an HTML file in the \html subdirectory of your application. However, even though the file is actually in a subdirectory, the URL can be written as if it were in the root of the application. Therefore:
-
-https://hostname/appname/verb.html
-
-returns the \html\verb.html file in your subdirectory, but if the form specifies Action="verb" then when it is submitted, then generated URL will be
-
-https://hostname/appname/verb
-
-followed of course by any parameters generated from the <input> fields.
-
-For example, if you create a form to add users to a group and write the DoSomething function to expect:
-
-https://hostname/appname/AddToGroup?netid=abc123&group=silly-walkers
-
-Then the \html\AddToGroup.html file looks something like:
-
-    <title>Add User to Group<title>
-    <form action='AddToGroup' >
-    Netid:  <input name='netid' type='text' /><br>
-    Group:  <input name='group' type='text' /><br>
-    <input type='submit' value='Submit' />
-    </form>
-
-## DoSomething
-
-Although a real application should have verbs and parameters, the first example includes only the minimum amount of logic required to have something that works. This application is called "whoami" and it returns four properties about the CAS authenticated user from his object in AD:
+## DoSomething Arguments
 
     function global:DoSomething {
     [CmdletBinding()]
     param(
         [System.Net.HttpListenerContext] $Context,
-        [string] $RequestedBy
+        [string] $RequestedBy,
+        $RequestParameters
         )
-     
-    # Example function with only one operation and no parameters (complex Powershell explained later)
-    # Return table of 4 properties from the AD entry of the CAS-authenticated user
-    return (Get-ADuser $RequestedBy -Properties *| 
-        ConvertTo-Html -Property GivenName,Surname,mail,Title -Fragment -As List)
-}
- 
-Import-Module "$PSScriptRoot\CasEnabledHttpListener.psm1" -Force
-Start-CasEnabledHttpListener -appname whoami -hostname example.yale.edu -Verbose
+     ...
 
 The $context parameter gets the HttpListenerContext object returned by the HttpListener when a new request arrives. It has properties for the Request and Response objects that are the usual elements of all Web application APIs (as in the Java Servlet API).
 
 The $RequestedBy parameter is set to the Netid (the user name returned by the CAS authentication).
+
+The $RequestParameters is a hashtable containing the data from the Form. The key is the name of the <input> element and the value is the data returned by HTTP, usually as a POST although it works with GET.
 
 The DoSomething function returns text that is inserted between the "<body>" and the "</body>" in the response sent back to the browser. A simple message can be just sent as a string, but you will probably want to format anything more complicated with actual HTML. Powershell provides the ConvertTo-Html cmdlet to format the properties of an object or list of objects as HTML tables.
 
