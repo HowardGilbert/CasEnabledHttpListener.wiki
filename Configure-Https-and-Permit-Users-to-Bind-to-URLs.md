@@ -41,7 +41,8 @@ In most operating systems to bind to a low numbered port like 80 or 443 you have
     netsh http add urlacl url=https://localhost:443/manageusers user=yale\s_usermgmt
     URL reservation successfully added
 
-The user= can be defined on the local machine or the AD domain, and it can be a userid of one developer or a group. The command has to be entered exactly as shown (with both https: and :443 although in other contexts the port is assumed). The $appname on the end ("manageusers" in this example) then becomes available to programs run by the user or group configured. 
-Repeat this netsh command for each $appname you want to use. 
+The user= can be defined on the local machine or the AD domain, and it can be a userid of one developer or a group. The command has to be entered exactly as shown (with both https: and :443 although in other contexts the port is assumed). The $appname on the end ("manageusers" in this example) then becomes available to programs run by the user or group configured.
+ 
+Repeat this netsh command for each $appname you want to use or each alternate hostname that someone may use to connect to the app on this computer (https://example.yu.yale.edu:443/manageusers for example is the hostname on the SSL certificate).
 
-To change this, delete the old urlacl and then repeat the command with a new user=.
+This command binds the user or group to the combination of hostname, port, and appname. If you want to change the user or group, you have to delete the current urlacl and then define a new one with a different user=.
